@@ -1,0 +1,141 @@
+import "server-only";
+import bcrypt from "bcryptjs";
+
+type Params = unknown[];
+type Runner = (text: string, params: Params) => Promise<Record<string, unknown>[]>;
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __dbRunner: Promise<Runner> | undefined;
+  // eslint-disable-next-line no-var
+  var __dbReady: Promise<void> | undefined;
+}
+
+async function createRunner(): Promise<Runner> {
+  const url = process.env.DATABASE_URL;
+  if (url) {
+    // Production (Vercel): Postgres qua Neon serverless driver
+    const { neon } = await import("@neondatabase/serverless");
+    const client = neon(url);
+    return async (text, params) => (await client.query(text, params)) as Record<string, unknown>[];
+  }
+  // Chạy thử tại máy: Postgres nhúng (PGlite), lưu trong thư mục .data
+  const { PGlite } = await import("@electric-sql/pglite");
+  const { mkdirSync } = await import("node:fs");
+  mkdirSync("./.data", { recursive: true });
+  const db = new PGlite("./.data/pglite");
+  await db.waitReady;
+  return async (text, params) => (await db.query(text, params)).rows as Record<string, unknown>[];
+}
+
+function runner() {
+  if (!globalThis.__dbRunner) globalThis.__dbRunner = createRunner();
+  return globalThis.__dbRunner;
+}
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    full_name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'student',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE TABLE IF NOT EXISTS tests (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    assigned_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    open_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    due_at TIMESTAMPTZ NOT NULL,
+    duration_min INTEGER NOT NULL DEFAULT 90,
+    session_mode BOOLEAN NOT NULL DEFAULT false,
+    content JSONB NOT NULL DEFAULT '{}'::jsonb,
+    answer_key JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  // Giáo viên mở lại bài quá hạn cho từng học sinh: hạn mới riêng cho học sinh đó
+  `CREATE TABLE IF NOT EXISTS test_overrides (
+    test_id INTEGER NOT NULL REFERENCES tests(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    due_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (test_id, user_id)
+  )`,
+  // Mỗi học sinh làm mỗi bài đúng 1 lần
+  `CREATE TABLE IF NOT EXISTS submissions (
+    id SERIAL PRIMARY KEY,
+    test_id INTEGER NOT NULL REFERENCES tests(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    answers JSONB NOT NULL DEFAULT '{}'::jsonb,
+    score NUMERIC(4,2),
+    started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    submitted_at TIMESTAMPTZ,
+    UNIQUE (test_id, user_id)
+  )`,
+];
+
+async function init() {
+  const run = await runner();
+  for (const stmt of SCHEMA) await run(stmt, []);
+
+  const teacherEmail = (process.env.TEACHER_EMAIL || "giaovien@example.com").trim().toLowerCase();
+  const existing = await run(`SELECT id FROM users WHERE role = 'teacher' LIMIT 1`, []);
+  if (existing.length === 0) {
+    const hash = await bcrypt.hash(process.env.TEACHER_PASSWORD || "doimatkhaunay", 10);
+    await run(
+      `INSERT INTO users (email, full_name, password_hash, role) VALUES ($1, $2, $3, 'teacher')
+       ON CONFLICT (email) DO NOTHING`,
+      [teacherEmail, process.env.TEACHER_NAME || "Giáo viên", hash],
+    );
+  }
+
+  const seedDemo = (process.env.SEED_DEMO ?? (process.env.DATABASE_URL ? "0" : "1")) === "1";
+  if (seedDemo) {
+    const count = await run(`SELECT count(*)::int AS n FROM tests`, []);
+    if (Number(count[0].n) === 0) await seedDemoTests(run);
+  }
+}
+
+async function seedDemoTests(run: Runner) {
+  const day = 24 * 3600 * 1000;
+  const now = Date.now();
+  const iso = (offsetDays: number) => new Date(now + offsetDays * day).toISOString();
+  const demo = [
+    { title: "Đề thi thử số 1", assigned: -3, open: -3, due: 4, session: true },
+    { title: "Đề thi thử số 2", assigned: -1, open: -1, due: 1, session: false },
+    { title: "Kiểm tra chương Hàm số", assigned: -10, open: -10, due: -2, session: false },
+    { title: "Đề thi thử số 3", assigned: 0, open: 3, due: 10, session: true },
+    { title: "Kiểm tra chương Tích phân", assigned: -7, open: -7, due: -1, session: false },
+  ];
+  for (const t of demo) {
+    await run(
+      `INSERT INTO tests (title, assigned_at, open_at, due_at, session_mode) VALUES ($1, $2, $3, $4, $5)`,
+      [t.title, iso(t.assigned), iso(t.open), iso(t.due), t.session],
+    );
+  }
+  // Học sinh mẫu đã làm 1 bài, để xem thử thẻ "Đã làm"
+  const hash = await bcrypt.hash("hocsinh123", 10);
+  const stu = await run(
+    `INSERT INTO users (email, full_name, password_hash) VALUES ('hocsinh@example.com', 'Học sinh mẫu', $1)
+     ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email RETURNING id`,
+    [hash],
+  );
+  const done = await run(`SELECT id FROM tests WHERE title = 'Kiểm tra chương Tích phân'`, []);
+  await run(
+    `INSERT INTO submissions (test_id, user_id, score, started_at, submitted_at) VALUES ($1, $2, 7.75, $3, $4)
+     ON CONFLICT DO NOTHING`,
+    [done[0].id, stu[0].id, iso(-3), new Date(Date.parse(iso(-3)) + 83 * 60 * 1000 + 25 * 1000).toISOString()],
+  );
+}
+
+export async function query<T = Record<string, unknown>>(text: string, params: Params = []): Promise<T[]> {
+  if (!globalThis.__dbReady) {
+    globalThis.__dbReady = init().catch((e) => {
+      globalThis.__dbReady = undefined;
+      throw e;
+    });
+  }
+  await globalThis.__dbReady;
+  const run = await runner();
+  return (await run(text, params)) as T[];
+}
