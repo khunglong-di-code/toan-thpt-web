@@ -133,3 +133,23 @@ a.test-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(20,
 .info-list li { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; }
 .info-list li span { color: var(--muted); }
 .big-score { font-size: 56px; font-weight: 800; color: var(--orange); text-align: center; margin: 8px 0; }
+
+/* Trang giáo viên */
+.tform { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; max-width: 760px; }
+.tform textarea { width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; font: 14px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+.tform input[type="file"] { padding: 8px 0; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 600px) { .row2 { grid-template-columns: 1fr; } }
+.radio { display: flex !important; align-items: center; gap: 8px; font-weight: 400 !important; margin: 6px 0; }
+.radio input { width: 18px; height: 18px; min-height: 0; }
+.table-wrap { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); overflow-x: auto; }
+table.data { width: 100%; border-collapse: collapse; font-size: 15px; }
+table.data th, table.data td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.data th { color: var(--muted); font-weight: 600; font-size: 13px; background: #fafbfd; }
+table.data tr:last-child td { border-bottom: 0; }
+.reopen { display: flex; gap: 6px; align-items: center; }
+.reopen input { min-height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; }
+.btn-sm { min-height: 34px; padding: 0 12px; font-size: 14px; }
+.backlink { display: inline-block; margin-bottom: 12px; color: var(--muted); }
+.danger-zone { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); }
+.btn-danger { background: #fff; color: var(--danger); border-color: #f1c5c2; }

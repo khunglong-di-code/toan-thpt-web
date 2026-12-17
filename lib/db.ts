@@ -73,6 +73,14 @@ const SCHEMA = [
     submitted_at TIMESTAMPTZ,
     UNIQUE (test_id, user_id)
   )`,
+  // File PDF của đề (lưu base64 trong database vì Vercel không giữ file)
+  `CREATE TABLE IF NOT EXISTS files (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    data_b64 TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
   // Thời điểm học sinh bấm "Bỏ qua session" (mảng theo chỉ số session)
   `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS session_skips JSONB NOT NULL DEFAULT '[]'::jsonb`,
 ];

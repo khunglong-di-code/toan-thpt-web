@@ -34,5 +34,5 @@ Next.js (App Router), Postgres (Neon trên Vercel, PGlite tại máy), mật kh�
 
 - [x] Bước 1: Đăng ký, đăng nhập, trang chủ danh sách bài (lọc, sắp xếp, trạng thái, màu), hướng dẫn, chuẩn bị làm bài, kết quả
 - [x] Bước 2: Màn hình làm bài (đề và phiếu trả lời, đồng hồ 90 phút, session, chấm điểm, tự nộp khi hết giờ)
-- [ ] Bước 3: Trang giáo viên
+- [x] Bước 3: Trang giáo viên (giao bài LaTeX hoặc PDF, nhập đáp án, mở lại bài quá hạn, xem kết quả). Cách soạn đề: docs/DE-LATEX.md
 - [ ] Bước 4: Hướng dẫn chi tiết, quy định soạn đề LaTeX, deploy
