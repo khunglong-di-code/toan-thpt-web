@@ -200,6 +200,11 @@ export default function ExamClient(props: Props) {
     }
   };
   const [confirmSkip, setConfirmSkip] = useState(false);
+  const [confirmHome, setConfirmHome] = useState(false);
+  const goHome = async () => {
+    await flush();
+    router.push("/trang-chu");
+  };
 
   // ---------- Thanh kéo chia đôi màn hình ----------
   const [leftPct, setLeftPct] = useState(55);
@@ -235,7 +240,10 @@ export default function ExamClient(props: Props) {
     <div className="exam">
       {/* ---------- Đầu trang ---------- */}
       <header className="exam-head">
-        <div className="exam-title">{title}</div>
+        <div className="exam-title">
+          <button className="home-btn" onClick={() => setConfirmHome(true)}>← Trang chủ</button>
+          <div>{title}</div>
+        </div>
         {/* (đồng hồ) */}
         <div className={`exam-clock${remaining < 5 * 60_000 ? " warn" : ""}`}>
           <span>Thời gian đã làm bài</span>
@@ -322,6 +330,16 @@ export default function ExamClient(props: Props) {
           <div className="modal-actions">
             <button className="btn btn-ghost" onClick={() => setConfirming(false)}>Làm tiếp</button>
             <button className="btn btn-primary" onClick={onSubmitClick}>Nộp bài</button>
+          </div>
+        </Modal>
+      )}
+      {confirmHome && (
+        <Modal>
+          <h2>Về trang chủ?</h2>
+          <p>Bài làm của bạn đã được lưu. Đồng hồ vẫn tiếp tục chạy, bạn có thể vào lại bài từ trang chủ (thẻ "Đang làm") cho đến khi hết giờ.</p>
+          <div className="modal-actions">
+            <button className="btn btn-ghost" onClick={() => setConfirmHome(false)}>Ở lại làm bài</button>
+            <button className="btn btn-primary" onClick={goHome}>Về trang chủ</button>
           </div>
         </Modal>
       )}
