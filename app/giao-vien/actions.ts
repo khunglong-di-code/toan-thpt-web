@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { query } from "@/lib/db";
-import { parseTex } from "@/lib/parse-tex";
+import { imageNames, parseTex } from "@/lib/parse-tex";
 import { parseKey } from "@/lib/parse-key";
 import { localToIso } from "@/lib/time";
 import type { TestContent } from "@/lib/content";
@@ -12,6 +12,15 @@ import type { TestContent } from "@/lib/content";
 export type TeacherFormState = { errors?: string[]; ok?: boolean };
 
 const MAX_PDF = 3 * 1024 * 1024;
+const MAX_IMG = 1024 * 1024;
+const MAX_IMG_TOTAL = 3 * 1024 * 1024;
+
+function imageMime(b: Buffer): string | null {
+  if (b.length > 12 && b[0] === 0x89 && b.subarray(1, 4).toString() === "PNG") return "image/png";
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length > 12 && b.subarray(0, 4).toString() === "RIFF" && b.subarray(8, 12).toString() === "WEBP") return "image/webp";
+  return null;
+}
 
 export async function createTestAction(_prev: TeacherFormState, form: FormData): Promise<TeacherFormState> {
   await requireUser("teacher");
@@ -32,6 +41,7 @@ export async function createTestAction(_prev: TeacherFormState, form: FormData):
   errors.push(...key.errors);
 
   let content: TestContent | null = null;
+  const uploaded: { key: string; name: string; mime: string; b64: string }[] = [];
   let pdf: { name: string; b64: string } | null = null;
   if (format === "pdf") {
     const f = form.get("pdf");
@@ -53,11 +63,42 @@ export async function createTestAction(_prev: TeacherFormState, form: FormData):
     else {
       const r = parseTex(src);
       errors.push(...r.errors);
-      if (r.parts) content = { kind: "latex", parts: r.parts };
+      if (r.parts) {
+        content = { kind: "latex", parts: r.parts, images: {} };
+        // Ảnh minh họa: tên file phải khớp với \hinh{tên} trong đề
+        const files = form.getAll("images").filter((x): x is File => x instanceof File && x.size > 0);
+        let total = 0;
+        for (const f of files) {
+          total += f.size;
+          if (f.size > MAX_IMG) errors.push(`Ảnh "${f.name}" lớn hơn 1 MB. Hãy giảm kích thước rồi tải lại.`);
+          else {
+            const buf = Buffer.from(await f.arrayBuffer());
+            const mime = imageMime(buf);
+            if (!mime) errors.push(`File "${f.name}" không phải ảnh PNG, JPG hoặc WEBP.`);
+            else uploaded.push({ key: f.name.trim().toLowerCase(), name: f.name.slice(0, 120), mime, b64: buf.toString("base64") });
+          }
+        }
+        if (total > MAX_IMG_TOTAL) errors.push("Tổng dung lượng ảnh vượt quá 3 MB.");
+        const have = new Set(uploaded.map((u) => u.key));
+        const missing = imageNames(r.parts).filter((n) => !have.has(n));
+        if (missing.length) errors.push(`Đề dùng \\hinh{...} nhưng chưa tải ảnh: ${missing.join(", ")}.`);
+      }
     }
   }
 
   if (errors.length || !key.key) return { errors };
+
+  if (content?.kind === "latex") {
+    const used = new Set(imageNames(content.parts));
+    for (const u of uploaded) {
+      if (!used.has(u.key)) continue;
+      const rows = await query<{ id: number }>(
+        `INSERT INTO files (name, mime, data_b64) VALUES ($1, $2, $3) RETURNING id`,
+        [u.name, u.mime, u.b64],
+      );
+      content.images![u.key] = `/api/de/${rows[0].id}`;
+    }
+  }
 
   if (pdf) {
     const rows = await query<{ id: number }>(

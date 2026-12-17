@@ -66,7 +66,9 @@ export default function TestForm({ action, mode, initial }: Props) {
               <input id="texFile" name="texFile" type="file" accept=".tex,.txt,text/plain" />
               <label htmlFor="texText" style={{ marginTop: 10 }}>hoặc dán nội dung LaTeX vào đây</label>
               <textarea id="texText" name="texText" rows={10} placeholder={"\\phan{1}\n\\cau Nghiệm của phương trình $\\log_2(x-1)=1$ là\n\\A $x=5$ \\B $x=3$ \\C $x=2$ \\D $x=4$\n..."} />
-              <div className="hint">Cách soạn đề: xem file docs/DE-LATEX.md trong repo.</div>
+              <label htmlFor="images" style={{ marginTop: 10 }}>Ảnh minh họa (nếu đề có lệnh \\hinh{"{tên-ảnh.png}"})</label>
+              <input id="images" name="images" type="file" accept="image/png,image/jpeg,image/webp" multiple />
+              <div className="hint">Tên file ảnh phải trùng với tên trong \\hinh{"{...}"}. Mỗi ảnh tối đa 1 MB, tổng tối đa 3 MB. Cách soạn đề: xem docs/DE-LATEX.md trong repo.</div>
             </div>
           ) : (
             <div className="field">

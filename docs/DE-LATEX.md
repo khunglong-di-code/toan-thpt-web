@@ -18,9 +18,25 @@ Gửi tài liệu này cho người soạn đề. File mẫu đầy đủ: `de-m
 
 Các lệnh công thức phổ biến của KaTeX: `\dfrac`, `\sqrt`, `\log`, `\int`, `\overrightarrow`, `\vec`, `\lim`, `\sum`, `\begin{cases}`, `\begin{array}`... Trong văn bản: `\textbf{}`, `\textit{}`, `\\` (xuống dòng).
 
+## Hình vẽ và bảng biến thiên
+
+Website **không biên dịch** TikZ, `tkz-tab`, `\includegraphics`. Hình và bảng biến thiên phải xuất thành **file ảnh** (PNG, JPG hoặc WEBP) rồi chèn bằng lệnh riêng của website:
+
+```
+\cau Cho hàm số $y=\dfrac{ax+b}{cx+d}$ có bảng biến thiên như hình dưới đây:
+\hinh{cau4.png}
+Đường tiệm cận ngang của đồ thị hàm số đã cho có phương trình là
+\A $x=-2$ \B $y=1$ \C $y=-2$ \D $x=1$
+```
+
+- `\hinh{tên-file}` đặt ở vị trí muốn hiện ảnh (trong nội dung câu, trong một phương án hoặc một ý).
+- Khi tạo bài, tải các file ảnh lên ở ô "Ảnh minh họa". **Tên file phải trùng đúng** tên trong `\hinh{...}` (không phân biệt hoa thường). Thiếu ảnh thì website báo lỗi.
+- Mỗi ảnh tối đa 1 MB, tổng tối đa 3 MB. Nên cắt sát hình, nền trắng, chữ rõ. Không dùng SVG.
+- Cách xuất ảnh từ LaTeX: biên dịch hình riêng bằng `standalone` rồi chuyển PDF sang PNG (`pdftoppm -png -r 200 hinh.pdf hinh`), hoặc chụp màn hình vùng hình.
+
 ## Chưa hỗ trợ (bản này)
 
-- **Hình vẽ** (TikZ, `\includegraphics`) và **bảng biến thiên** vẽ bằng gói LaTeX riêng. Đề có hình thì nên tải **PDF** (hiện cả đề, không tách phần).
+- Hình vẽ trực tiếp bằng TikZ, bảng `tkz-tab` (đổi sang ảnh như trên).
 - Các gói lệnh riêng như `ex_test`, `\choice`, `\loigiai`: cần đổi sang định dạng trên.
 
 ## Đáp án

@@ -9,7 +9,7 @@ export type Question = {
   statements?: string[]; // Phần II: 4 mệnh đề a-d
 };
 export type TestContent =
-  | { kind: "latex"; parts: Record<PartNo, Question[]> }
+  | { kind: "latex"; parts: Record<PartNo, Question[]>; images?: Record<string, string> } // images: tên ảnh -> đường dẫn
   | { kind: "pdf"; url: string };
 
 // Đề đã chuyển sang HTML để gửi xuống trình duyệt
@@ -39,8 +39,23 @@ function textCommands(s: string) {
     .replace(/~/g, "&nbsp;");
 }
 
-/** Chuyển một đoạn văn bản có công thức LaTeX thành HTML. */
-export function renderRich(src: string): string {
+export const IMG_RE = /\\hinh\s*\{([^{}]+)\}/g;
+
+/** Chuyển một đoạn văn bản có công thức LaTeX và \hinh{tên ảnh} thành HTML. */
+export function renderRich(src: string, images: Record<string, string> = {}): string {
+  const pieces = src.split(/\\hinh\s*\{([^{}]+)\}/);
+  return pieces
+    .map((piece, i) => {
+      if (i % 2 === 0) return renderText(piece);
+      const url = images[piece.trim().toLowerCase()];
+      return url
+        ? `<span class="q-img"><img src="${url}" alt="Hình minh họa" loading="lazy"></span>`
+        : `<i>[thiếu ảnh ${esc(piece)}]</i>`;
+    })
+    .join("");
+}
+
+function renderText(src: string): string {
   const out: string[] = [];
   const re = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\$((?:\\\$|[^$])+?)\$|\\\(([\s\S]+?)\\\)/g;
   let last = 0;
@@ -66,11 +81,12 @@ export function renderContent(c: unknown): RenderedContent {
   if (content?.kind === "pdf" && typeof content.url === "string") return { kind: "pdf", url: content.url };
   if (content?.kind === "latex" && content.parts) {
     const parts = {} as Record<PartNo, RenderedQuestion[]>;
+    const images = content.images ?? {};
     for (const p of [1, 2, 3] as PartNo[]) {
       parts[p] = (content.parts[p] ?? []).map((q) => ({
-        stem: renderRich(q.stem ?? ""),
-        choices: q.choices?.map(renderRich),
-        statements: q.statements?.map(renderRich),
+        stem: renderRich(q.stem ?? "", images),
+        choices: q.choices?.map((c) => renderRich(c, images)),
+        statements: q.statements?.map((c) => renderRich(c, images)),
       }));
     }
     return { kind: "latex", parts };

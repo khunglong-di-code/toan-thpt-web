@@ -58,3 +58,18 @@ export function parseTex(src: string): { parts?: Record<PartNo, Question[]>; err
   }
   return errors.length ? { errors } : { parts, errors };
 }
+
+/** Tên các ảnh được gọi bằng \hinh{...} trong đề (chữ thường). */
+export function imageNames(parts: Record<PartNo, Question[]>): string[] {
+  const names = new Set<string>();
+  const scan = (t?: string) => {
+    for (const m of (t ?? "").matchAll(/\\hinh\s*\{([^{}]+)\}/g)) names.add(m[1].trim().toLowerCase());
+  };
+  for (const p of [1, 2, 3] as PartNo[])
+    for (const q of parts[p]) {
+      scan(q.stem);
+      q.choices?.forEach(scan);
+      q.statements?.forEach(scan);
+    }
+  return [...names];
+}
