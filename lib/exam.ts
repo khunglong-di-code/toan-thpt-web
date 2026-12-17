@@ -110,7 +110,9 @@ function toNumber(s: string | undefined): number | null {
 
 const P2_POINTS = [0, 0.1, 0.25, 0.5, 1];
 
-export function grade(answers: Answers, key: AnswerKey) {
+export function grade(raw: Partial<Answers> | null | undefined, key: AnswerKey) {
+  // Bài làm có thể thiếu phần (ví dụ bài chưa trả lời câu nào): coi như để trống
+  const answers: Answers = { p1: raw?.p1 ?? {}, p2: raw?.p2 ?? {}, p3: raw?.p3 ?? {} };
   let p1 = 0;
   key.p1.forEach((c, i) => {
     if (answers.p1[String(i + 1)] === c) p1 += 0.25;
