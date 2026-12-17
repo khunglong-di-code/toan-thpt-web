@@ -94,10 +94,11 @@ function TestCard({ t }: { t: StudentTest }) {
           Điểm <b>{fmtScore(t.score)}</b> · hoàn thành {fmtDate(t.submittedAt)}
         </div>
       )}
-      <span className={`badge ${t.status}`}>{STATUS_LABEL[t.status]}</span>
+      <span className={`badge ${t.status}`}>{t.inProgress ? "Đang làm" : STATUS_LABEL[t.status]}</span>
     </>
   );
 
+  if (t.inProgress) return <Link href={`/bai/${t.id}/lam-bai`} className={`test-card ${t.status}`}>{body}</Link>;
   if (t.status === "chua-lam") return <Link href={`/bai/${t.id}/huong-dan`} className={`test-card ${t.status}`}>{body}</Link>;
   if (t.status === "da-lam") return <Link href={`/bai/${t.id}/ket-qua`} className={`test-card ${t.status}`}>{body}</Link>;
   return (

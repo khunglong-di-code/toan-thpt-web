@@ -1,24 +1,34 @@
-import Link from "next/link";
-import Topbar from "@/components/Topbar";
-import { loadTest } from "../load";
+import { notFound, redirect } from "next/navigation";
+import "katex/dist/katex.min.css";
+import "./exam.css";
+import { requireUser } from "@/lib/auth";
+import { renderContent } from "@/lib/content";
+import { deadlineOf, finalizeAttempt, getAttempt, GRACE_MS } from "@/lib/exam-server";
+import ExamClient from "./ExamClient";
 
 export const dynamic = "force-dynamic";
 
-// Màn hình làm bài thật sẽ được xây ở bước 2
 export default async function ExamPage({ params }: { params: Promise<{ id: string }> }) {
-  const { user, test } = await loadTest(params, "open");
+  const user = await requireUser("student");
+  const testId = Number((await params).id);
+  if (!Number.isInteger(testId)) notFound();
+
+  const attempt = await getAttempt(user.id, testId);
+  if (!attempt) redirect(`/bai/${testId}/chuan-bi`);
+  if (!attempt.submittedAt && Date.now() > deadlineOf(attempt) + GRACE_MS) await finalizeAttempt(attempt);
+  if (attempt.submittedAt) redirect(`/bai/${testId}/ket-qua`);
+
   return (
-    <>
-      <Topbar user={user} />
-      <main className="container">
-        <div className="panel" style={{ textAlign: "center" }}>
-          <h1>{test.title}</h1>
-          <p>Màn hình làm bài đang được xây dựng (bước 2 của kế hoạch).</p>
-          <div className="actions" style={{ justifyContent: "center" }}>
-            <Link href="/trang-chu" className="btn btn-ghost">Về trang chủ</Link>
-          </div>
-        </div>
-      </main>
-    </>
+    <ExamClient
+      testId={testId}
+      title={attempt.title}
+      content={renderContent(attempt.content)}
+      sessionMode={attempt.sessionMode}
+      durationMin={attempt.durationMin}
+      startedAt={attempt.startedAt}
+      initialSkips={attempt.skips.map((x) => (Number.isNaN(x) ? null : x))}
+      initialAnswers={attempt.answers}
+      serverNow={Date.now()}
+    />
   );
 }

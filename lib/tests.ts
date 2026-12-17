@@ -1,5 +1,6 @@
 import "server-only";
 import { query } from "./db";
+import { finalizeExpiredForUser } from "./exam-server";
 
 export type TestStatus = "chua-lam" | "da-lam" | "chua-mo" | "qua-han";
 
@@ -12,6 +13,7 @@ export type StudentTest = {
   durationMin: number;
   sessionMode: boolean;
   status: TestStatus;
+  inProgress: boolean; // đã bấm "Bắt đầu làm bài" nhưng chưa nộp
   score: number | null;
   submittedAt: string | null;
   durationSec: number | null;
@@ -32,8 +34,12 @@ type Row = {
 
 const toIso = (v: Date | string | null) => (v == null ? null : new Date(v).toISOString());
 
-export function statusOf(r: { open_at: Date | string; due_at: Date | string; submitted_at: Date | string | null }, now = Date.now()): TestStatus {
+export function statusOf(
+  r: { open_at: Date | string; due_at: Date | string; submitted_at: Date | string | null; started_at?: Date | string | null },
+  now = Date.now(),
+): TestStatus {
   if (r.submitted_at) return "da-lam";
+  if (r.started_at) return "chua-lam"; // đang làm dở: vẫn cho làm tiếp đến hết giờ
   if (now < new Date(r.open_at).getTime()) return "chua-mo";
   if (now > new Date(r.due_at).getTime()) return "qua-han";
   return "chua-lam";
@@ -60,6 +66,7 @@ function toStudentTest(r: Row): StudentTest {
     durationMin: r.duration_min,
     sessionMode: r.session_mode,
     status: statusOf(r),
+    inProgress: !!startedAt && !submittedAt,
     score: r.score == null ? null : Number(r.score),
     submittedAt,
     durationSec:
@@ -68,12 +75,14 @@ function toStudentTest(r: Row): StudentTest {
 }
 
 export async function listTestsForStudent(userId: number): Promise<StudentTest[]> {
+  await finalizeExpiredForUser(userId);
   const rows = await query<Row>(`${SELECT} ORDER BY t.assigned_at DESC`, [userId]);
   return rows.map(toStudentTest);
 }
 
 export async function getTestForStudent(userId: number, testId: number): Promise<StudentTest | null> {
   if (!Number.isInteger(testId)) return null;
+  await finalizeExpiredForUser(userId);
   const rows = await query<Row>(`${SELECT} WHERE t.id = $2`, [userId, testId]);
   return rows[0] ? toStudentTest(rows[0]) : null;
 }

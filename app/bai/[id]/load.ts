@@ -11,6 +11,7 @@ export async function loadTest(params: Promise<{ id: string }>, want: "open" | "
   if (!test) notFound();
   if (want === "open" && test.status === "da-lam") redirect(`/bai/${test.id}/ket-qua`);
   if (want === "open" && test.status !== "chua-lam") redirect("/trang-chu");
+  if (want === "open" && test.inProgress) redirect(`/bai/${test.id}/lam-bai`);
   if (want === "done" && test.status !== "da-lam") redirect("/trang-chu");
   return { user, test };
 }

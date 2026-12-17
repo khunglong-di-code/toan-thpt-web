@@ -1,5 +1,6 @@
 import "server-only";
 import bcrypt from "bcryptjs";
+import { DEMO_CONTENT, DEMO_KEY } from "./demo-content";
 
 type Params = unknown[];
 type Runner = (text: string, params: Params) => Promise<Record<string, unknown>[]>;
@@ -72,6 +73,8 @@ const SCHEMA = [
     submitted_at TIMESTAMPTZ,
     UNIQUE (test_id, user_id)
   )`,
+  // Thời điểm học sinh bấm "Bỏ qua session" (mảng theo chỉ số session)
+  `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS session_skips JSONB NOT NULL DEFAULT '[]'::jsonb`,
 ];
 
 async function init() {
@@ -109,8 +112,9 @@ async function seedDemoTests(run: Runner) {
   ];
   for (const t of demo) {
     await run(
-      `INSERT INTO tests (title, assigned_at, open_at, due_at, session_mode) VALUES ($1, $2, $3, $4, $5)`,
-      [t.title, iso(t.assigned), iso(t.open), iso(t.due), t.session],
+      `INSERT INTO tests (title, assigned_at, open_at, due_at, session_mode, content, answer_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [t.title, iso(t.assigned), iso(t.open), iso(t.due), t.session, JSON.stringify(DEMO_CONTENT), JSON.stringify(DEMO_KEY)],
     );
   }
   // Học sinh mẫu đã làm 1 bài, để xem thử thẻ "Đã làm"
