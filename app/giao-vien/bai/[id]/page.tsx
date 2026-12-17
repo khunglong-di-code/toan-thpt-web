@@ -19,7 +19,7 @@ type TestRow = { id: number; title: string; open_at: string; due_at: string; ses
 type StuRow = {
   id: number; full_name: string; email: string;
   answers: Parameters<typeof grade>[0] | null; started_at: string | null; submitted_at: string | null;
-  score: string | null; eff_due: string;
+  score: string | null; eff_due: string; violations: { at: number; ms: number }[] | null;
 };
 
 const LABEL = { "chua-lam": "Chưa làm", "da-lam": "Đã nộp", "chua-mo": "Chưa mở", "qua-han": "Quá hạn" } as const;
@@ -39,7 +39,7 @@ export default async function TeacherTest({ params, searchParams }: { params: Pr
   for (const p of pending) await finalizeExpiredForUser(p.user_id);
 
   const students = await query<StuRow>(
-    `SELECT u.id, u.full_name, u.email, s.answers, s.started_at, s.submitted_at, s.score,
+    `SELECT u.id, u.full_name, u.email, s.answers, s.started_at, s.submitted_at, s.score, s.violations,
             COALESCE(o.due_at, $2::timestamptz) AS eff_due
      FROM users u
      LEFT JOIN submissions s ON s.user_id = u.id AND s.test_id = $1
@@ -64,7 +64,7 @@ export default async function TeacherTest({ params, searchParams }: { params: Pr
           <div className="table-wrap">
             <table className="data">
               <thead>
-                <tr><th>Học sinh</th><th>Trạng thái</th><th>Điểm</th><th>Phần I</th><th>Phần II</th><th>Phần III</th><th>Thời gian</th><th>Mở lại bài</th></tr>
+                <tr><th>Học sinh</th><th>Trạng thái</th><th>Điểm</th><th>Phần I</th><th>Phần II</th><th>Phần III</th><th>Thời gian</th><th>Cảnh cáo</th><th>Mở lại bài</th></tr>
               </thead>
               <tbody>
                 {students.map((s) => {
@@ -81,6 +81,22 @@ export default async function TeacherTest({ params, searchParams }: { params: Pr
                       <td>{g ? fmtScore(g.p2) : "–"}</td>
                       <td>{g ? fmtScore(g.p3) : "–"}</td>
                       <td>{dur != null ? fmtDuration(dur) : "–"}</td>
+                      <td>
+                        {(s.violations ?? []).length === 0 ? (
+                          s.started_at ? <span style={{ color: "var(--green)" }}>Không</span> : "–"
+                        ) : (
+                          <details>
+                            <summary style={{ cursor: "pointer", color: "var(--danger)", fontWeight: 700 }}>
+                              {s.violations!.length} lần ({Math.round(s.violations!.reduce((n, v) => n + v.ms, 0) / 1000)} giây)
+                            </summary>
+                            <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 13 }}>
+                              {s.violations!.map((v, i) => (
+                                <li key={i}>{fmtDateTime(new Date(v.at).toISOString())}, rời trang {Math.round(v.ms / 1000)} giây</li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
+                      </td>
                       <td>
                         {status === "qua-han" ? (
                           <form action={reopenAction.bind(null, id, s.id)} className="reopen">

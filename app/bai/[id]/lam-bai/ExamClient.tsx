@@ -22,7 +22,7 @@ import {
   type P2Item,
   type PartNo,
 } from "@/lib/exam";
-import { saveAnswers, skipSession, submitExam } from "./actions";
+import { ping, reportAway, saveAnswers, skipSession, submitExam } from "./actions";
 
 type Props = {
   testId: number;
@@ -33,6 +33,7 @@ type Props = {
   startedAt: number;
   initialSkips: (number | null)[];
   initialAnswers: Answers;
+  initialWarnings: number;
   serverNow: number;
 };
 
@@ -102,11 +103,44 @@ export default function ExamClient(props: Props) {
     saveTimer.current = setTimeout(flush, 700);
   };
 
+  // ---------- Cảnh cáo khi rời trang ----------
+  const [warnings, setWarnings] = useState(props.initialWarnings);
+  const [warnModal, setWarnModal] = useState<{ count: number; sec: number } | null>(
+    props.initialWarnings > 0 ? { count: props.initialWarnings, sec: 0 } : null,
+  );
+  const hiddenAt = useRef<number | null>(null);
   useEffect(() => {
-    const onHide = () => document.visibilityState === "hidden" && flush();
-    document.addEventListener("visibilitychange", onHide);
-    return () => document.removeEventListener("visibilitychange", onHide);
-  }, [flush]);
+    const onVis = () => {
+      if (document.visibilityState === "hidden") {
+        flush();
+        if (hiddenAt.current == null) hiddenAt.current = Date.now();
+        return;
+      }
+      const left = hiddenAt.current;
+      hiddenAt.current = null;
+      if (left == null || finished.current) return;
+      const ms = Date.now() - left;
+      if (ms < 2000) return;
+      reportAway(testId, ms)
+        .then((r) => {
+          if (r.submitted) return router.replace(`/bai/${testId}/ket-qua`);
+          setWarnings(r.count);
+          setWarnModal({ count: r.count, sec: Math.round(ms / 1000) });
+        })
+        .catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [flush, testId, router]);
+
+  // Báo "còn đang làm bài" mỗi 15 giây để phát hiện việc đóng tab
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (document.visibilityState !== "visible" || finished.current) return;
+      ping(testId).then((r) => r.submitted && router.replace(`/bai/${testId}/ket-qua`)).catch(() => {});
+    }, 15_000);
+    return () => clearInterval(id);
+  }, [testId, router]);
 
   // Lưu ngay khi chuyển session để không mất câu vừa chọn
   useEffect(() => {
@@ -202,6 +236,7 @@ export default function ExamClient(props: Props) {
       {/* ---------- Đầu trang ---------- */}
       <header className="exam-head">
         <div className="exam-title">{title}</div>
+        {/* (đồng hồ) */}
         <div className={`exam-clock${remaining < 5 * 60_000 ? " warn" : ""}`}>
           <span>Thời gian đã làm bài</span>
           <b>{fmtClock(elapsed)}</b>
@@ -264,6 +299,7 @@ export default function ExamClient(props: Props) {
           })}
         </div>
         <div className="foot-right">
+          {warnings > 0 && <span className="warn-badge" title="Số lần rời khỏi trang làm bài">Cảnh cáo: {warnings}</span>}
           <span className={`save-state ${saveState}`}>
             {saveState === "saving" ? "Đang lưu..." : saveState === "error" ? "Chưa lưu được, đang thử lại" : "Đã lưu"}
           </span>
@@ -303,6 +339,20 @@ export default function ExamClient(props: Props) {
           <div className="modal-actions">
             <button className="btn btn-ghost" onClick={() => setConfirmSkip(false)}>Ở lại</button>
             <button className="btn btn-primary" onClick={() => { setConfirmSkip(false); onSkip(); }}>Bỏ qua</button>
+          </div>
+        </Modal>
+      )}
+      {warnModal && !timeUp && (
+        <Modal>
+          <h2 style={{ color: "var(--danger)" }}>Cảnh cáo lần {warnModal.count}</h2>
+          <p>
+            {warnModal.sec > 0
+              ? `Bạn đã rời khỏi trang làm bài khoảng ${warnModal.sec} giây. `
+              : "Bạn đã rời khỏi trang làm bài trong lúc đang làm. "}
+            Việc này đã được ghi lại và giáo viên sẽ xem được. Đồng hồ vẫn chạy, hãy tiếp tục làm bài và không chuyển sang ứng dụng hoặc trang khác.
+          </p>
+          <div className="modal-actions">
+            <button className="btn btn-primary" onClick={() => setWarnModal(null)}>Tôi đã hiểu, làm tiếp</button>
           </div>
         </Modal>
       )}

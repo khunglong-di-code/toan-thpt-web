@@ -14,7 +14,13 @@ import {
 // Cho phép trễ vài giây do mạng khi tự nộp lúc hết giờ
 export const GRACE_MS = 15_000;
 
+export type Violation = { at: number; ms: number; kind: "roi-trang" | "mat-ket-noi" };
+// Mất tín hiệu quá lâu rồi mới quay lại (đóng tab, tải lại trang) thì tính là một lần rời trang
+export const GAP_MS = 45_000;
+
 export type Attempt = {
+  violations: Violation[];
+  lastSeen: number | null;
   submissionId: number;
   testId: number;
   title: string;
@@ -40,12 +46,14 @@ type Row = {
   started_at: Date | string;
   submitted_at: Date | string | null;
   session_skips: (number | null)[] | null;
+  violations: Violation[] | null;
+  last_seen: Date | string | null;
 };
 
 export async function getAttempt(userId: number, testId: number): Promise<Attempt | null> {
   const rows = await query<Row>(
     `SELECT s.id, s.test_id, t.title, t.duration_min, t.session_mode, t.content, t.answer_key,
-            s.answers, s.started_at, s.submitted_at, s.session_skips
+            s.answers, s.started_at, s.submitted_at, s.session_skips, s.violations, s.last_seen
      FROM submissions s JOIN tests t ON t.id = s.test_id
      WHERE s.user_id = $1 AND s.test_id = $2`,
     [userId, testId],
@@ -63,6 +71,8 @@ export async function getAttempt(userId: number, testId: number): Promise<Attemp
     answers: { ...emptyAnswers(), ...(r.answers ?? {}) },
     startedAt: new Date(r.started_at).getTime(),
     submittedAt: r.submitted_at ? new Date(r.submitted_at).getTime() : null,
+    violations: r.violations ?? [],
+    lastSeen: r.last_seen ? new Date(r.last_seen).getTime() : null,
     skips: (r.session_skips ?? []).map((x) => (x == null ? NaN : Number(x))),
   };
 }
@@ -117,4 +127,20 @@ export async function finalizeExpiredForUser(userId: number) {
     const a = await getAttempt(userId, r.test_id);
     if (a) await finalizeAttempt(a);
   }
+}
+
+/** Ghi một lần rời trang. Bỏ qua nếu bài đã nộp hoặc rời quá ngắn (dưới 2 giây). */
+export async function addViolation(a: Attempt, ms: number, kind: Violation["kind"], now = Date.now()) {
+  if (a.submittedAt || ms < 2000 || now > deadlineOf(a) + GRACE_MS) return a.violations.length;
+  const v: Violation = { at: now - ms, ms: Math.min(Math.round(ms), 90 * 60_000), kind };
+  await query(`UPDATE submissions SET violations = violations || $1::jsonb WHERE id = $2 AND submitted_at IS NULL`, [
+    JSON.stringify([v]),
+    a.submissionId,
+  ]);
+  a.violations = [...a.violations, v];
+  return a.violations.length;
+}
+
+export async function touchAttempt(a: Attempt) {
+  await query(`UPDATE submissions SET last_seen = now() WHERE id = $1 AND submitted_at IS NULL`, [a.submissionId]);
 }

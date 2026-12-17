@@ -73,6 +73,9 @@ const SCHEMA = [
     submitted_at TIMESTAMPTZ,
     UNIQUE (test_id, user_id)
   )`,
+  // Cảnh cáo khi học sinh rời trang làm bài: [{at, ms, kind}]
+  `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS violations JSONB NOT NULL DEFAULT '[]'::jsonb`,
+  `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS last_seen TIMESTAMPTZ`,
   // File PDF của đề (lưu base64 trong database vì Vercel không giữ file)
   `CREATE TABLE IF NOT EXISTS files (
     id SERIAL PRIMARY KEY,

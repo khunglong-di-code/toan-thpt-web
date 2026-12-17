@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { getTestForStudent } from "@/lib/tests";
 import { currentSession, SESSIONS, type Answers } from "@/lib/exam";
-import { finalizeAttempt, getAttempt, saveAttempt, windowsOf } from "@/lib/exam-server";
+import { addViolation, finalizeAttempt, getAttempt, saveAttempt, touchAttempt, windowsOf } from "@/lib/exam-server";
 
 export async function startExam(testId: number) {
   const user = await requireUser("student");
@@ -58,4 +58,24 @@ export async function submitExam(testId: number, answers: Answers) {
 
 function toJson(skips: number[]): (number | null)[] {
   return skips.map((x) => (Number.isNaN(x) ? null : x));
+}
+
+/** Học sinh quay lại trang sau khi rời đi `awayMs` mili giây. */
+export async function reportAway(testId: number, awayMs: number): Promise<{ count: number; submitted: boolean }> {
+  const user = await requireUser("student");
+  const a = await getAttempt(user.id, testId);
+  if (!a) return { count: 0, submitted: false };
+  const ms = Number.isFinite(awayMs) ? Math.max(0, awayMs) : 0;
+  const count = await addViolation(a, ms, "roi-trang");
+  await touchAttempt(a);
+  return { count, submitted: !!a.submittedAt };
+}
+
+/** Tín hiệu "còn đang làm bài", gửi định kỳ. */
+export async function ping(testId: number): Promise<{ submitted: boolean; serverNow: number }> {
+  const user = await requireUser("student");
+  const a = await getAttempt(user.id, testId);
+  if (!a) return { submitted: false, serverNow: Date.now() };
+  await touchAttempt(a);
+  return { submitted: !!a.submittedAt, serverNow: Date.now() };
 }
