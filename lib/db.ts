@@ -100,7 +100,8 @@ async function init() {
     );
   }
 
-  const seedDemo = (process.env.SEED_DEMO ?? (process.env.DATABASE_URL ? "0" : "1")) === "1";
+  // Đề mẫu chỉ tạo khi chạy thử tại máy (không có DATABASE_URL), không bao giờ tạo trên Vercel
+  const seedDemo = !process.env.DATABASE_URL && (process.env.SEED_DEMO ?? "1") === "1";
   if (seedDemo) {
     const count = await run(`SELECT count(*)::int AS n FROM tests`, []);
     if (Number(count[0].n) === 0) await seedDemoTests(run);

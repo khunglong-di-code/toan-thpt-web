@@ -8,6 +8,7 @@ import { grade } from "@/lib/exam";
 import { statusOf } from "@/lib/tests";
 import { finalizeExpiredForUser } from "@/lib/exam-server";
 import { defaultDue, isoToLocal } from "@/lib/time";
+import { keyToText } from "@/lib/parse-key";
 import TestForm from "../../TestForm";
 import DeleteButton from "../../DeleteButton";
 import { deleteTestAction, reopenAction, updateTestAction } from "../../actions";
@@ -100,9 +101,9 @@ export default async function TeacherTest({ params, searchParams }: { params: Pr
         <TestForm
           action={updateTestAction.bind(null, id)}
           mode="edit"
-          initial={{ title: t.title, openAt: isoToLocal(t.open_at), dueAt: isoToLocal(t.due_at), sessionMode: t.session_mode }}
+          initial={{ title: t.title, openAt: isoToLocal(t.open_at), dueAt: isoToLocal(t.due_at), sessionMode: t.session_mode, key: t.answer_key?.p1 ? keyToText(t.answer_key) : undefined }}
         />
-        <p style={{ color: "var(--muted)", fontSize: 14 }}>Muốn đổi đề hoặc đáp án thì tạo bài mới. Đổi giữa chừng sẽ làm lệch điểm các bài đã nộp.</p>
+        <p style={{ color: "var(--muted)", fontSize: 14 }}>Muốn đổi nội dung đề (chữ, ảnh) thì tạo bài mới. Đổi đáp án ở trên thì điểm các bài đã nộp được chấm lại.</p>
         <div className="danger-zone"><DeleteButton action={deleteTestAction.bind(null, id)} title={t.title} /></div>
       </main>
     </>

@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { imageNames, parseTex } from "@/lib/parse-tex";
 import { parseKey } from "@/lib/parse-key";
+import { grade, type Answers } from "@/lib/exam";
 import { localToIso } from "@/lib/time";
 import type { TestContent } from "@/lib/content";
 
@@ -127,14 +128,22 @@ export async function updateTestAction(testId: number, _prev: TeacherFormState, 
   if (!title) errors.push("Chưa nhập tên bài kiểm tra.");
   if (!openAt || !dueAt) errors.push("Ngày giờ không hợp lệ.");
   else if (Date.parse(dueAt) <= Date.parse(openAt)) errors.push("Hạn nộp phải sau giờ mở bài.");
-  if (errors.length) return { errors };
-  await query(`UPDATE tests SET title = $1, open_at = $2, due_at = $3, session_mode = $4 WHERE id = $5`, [
-    title,
-    openAt,
-    dueAt,
-    sessionMode,
-    testId,
-  ]);
+  const key = parseKey(String(form.get("key1") ?? ""), String(form.get("key2") ?? ""), String(form.get("key3") ?? ""));
+  errors.push(...key.errors);
+  if (errors.length || !key.key) return { errors };
+  await query(
+    `UPDATE tests SET title = $1, open_at = $2, due_at = $3, session_mode = $4, answer_key = $5 WHERE id = $6`,
+    [title, openAt, dueAt, sessionMode, JSON.stringify(key.key), testId],
+  );
+  // Đổi đáp án thì chấm lại các bài đã nộp
+  const subs = await query<{ id: number; answers: Answers | null }>(
+    `SELECT id, answers FROM submissions WHERE test_id = $1 AND submitted_at IS NOT NULL`,
+    [testId],
+  );
+  for (const sub of subs) {
+    const total = grade({ p1: {}, p2: {}, p3: {}, ...(sub.answers ?? {}) }, key.key).total;
+    await query(`UPDATE submissions SET score = $1 WHERE id = $2`, [total, sub.id]);
+  }
   revalidatePath(`/giao-vien/bai/${testId}`);
   return { ok: true };
 }

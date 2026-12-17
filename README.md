@@ -17,7 +17,7 @@ Mở http://localhost:3000. Khi chạy tại máy, dữ liệu lưu trong thư m
 | Giáo viên | `giaovien@example.com` | `doimatkhaunay` |
 | Học sinh mẫu | `hocsinh@example.com` | `hocsinh123` |
 
-cùng vài bài kiểm tra mẫu. Xóa thư mục `.data` để làm lại từ đầu.
+cùng vài bài kiểm tra mẫu (chỉ khi chạy tại máy, trên Vercel không bao giờ tạo bài mẫu). Xóa thư mục `.data` để làm lại từ đầu.
 
 ## Đưa lên Vercel
 

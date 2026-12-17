@@ -6,7 +6,7 @@ import type { TeacherFormState } from "./actions";
 type Props = {
   action: (prev: TeacherFormState, form: FormData) => Promise<TeacherFormState>;
   mode: "create" | "edit";
-  initial: { title: string; openAt: string; dueAt: string; sessionMode: boolean };
+  initial: { title: string; openAt: string; dueAt: string; sessionMode: boolean; key?: { p1: string; p2: string; p3: string } };
 };
 
 export default function TestForm({ action, mode, initial }: Props) {
@@ -76,21 +76,23 @@ export default function TestForm({ action, mode, initial }: Props) {
               <input id="pdf" name="pdf" type="file" accept="application/pdf" />
             </div>
           )}
-          <h3 style={{ margin: "20px 0 8px" }}>Đáp án</h3>
-          <div className="field">
-            <label htmlFor="key1">Phần I (12 đáp án)</label>
-            <input id="key1" name="key1" placeholder="B B C C B B A C D A C A" autoComplete="off" />
-          </div>
-          <div className="field">
-            <label htmlFor="key2">Phần II (4 dòng, mỗi dòng 4 ý a b c d, Đ là đúng, S là sai)</label>
-            <textarea id="key2" name="key2" rows={4} placeholder={"ĐSĐĐ\nĐĐSS\nĐSĐĐ\nĐĐSĐ"} autoComplete="off" />
-          </div>
-          <div className="field">
-            <label htmlFor="key3">Phần III (6 đáp án số, cách nhau bằng dấu cách)</label>
-            <input id="key3" name="key3" placeholder="1 12 2 0,04 -3 3,6" autoComplete="off" />
-          </div>
         </>
       )}
+      <>
+      <h3 style={{ margin: "20px 0 8px" }}>Đáp án{mode === "edit" ? " (sửa đáp án sẽ chấm lại các bài đã nộp)" : ""}</h3>
+      <div className="field">
+        <label htmlFor="key1">Phần I (12 đáp án)</label>
+        <input id="key1" name="key1" defaultValue={initial.key?.p1} placeholder="B B C C B B A C D A C A" autoComplete="off" />
+      </div>
+      <div className="field">
+        <label htmlFor="key2">Phần II (4 dòng, mỗi dòng 4 ý a b c d, Đ là đúng, S là sai)</label>
+        <textarea id="key2" name="key2" rows={4} defaultValue={initial.key?.p2} placeholder={"ĐSĐĐ\nĐĐSS\nĐSĐĐ\nĐĐSĐ"} autoComplete="off" />
+      </div>
+      <div className="field">
+        <label htmlFor="key3">Phần III (6 đáp án số, cách nhau bằng dấu cách)</label>
+        <input id="key3" name="key3" defaultValue={initial.key?.p3} placeholder="1 12 2 0,04 -3 3,6" autoComplete="off" />
+      </div>
+      </>
       <button className="btn btn-primary" disabled={pending} style={{ width: "auto" }}>
         {pending ? "Đang lưu..." : mode === "create" ? "Tạo bài và giao cho học sinh" : "Lưu thay đổi"}
       </button>
