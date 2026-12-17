@@ -92,22 +92,43 @@ async function init() {
   const run = await runner();
   for (const stmt of SCHEMA) await run(stmt, []);
 
-  const teacherEmail = (process.env.TEACHER_EMAIL || "giaovien@example.com").trim().toLowerCase();
-  const existing = await run(`SELECT id FROM users WHERE role = 'teacher' LIMIT 1`, []);
-  if (existing.length === 0) {
-    const hash = await bcrypt.hash(process.env.TEACHER_PASSWORD || "doimatkhaunay", 10);
-    await run(
-      `INSERT INTO users (email, full_name, password_hash, role) VALUES ($1, $2, $3, 'teacher')
-       ON CONFLICT (email) DO NOTHING`,
-      [teacherEmail, process.env.TEACHER_NAME || "Giáo viên", hash],
-    );
-  }
+  await syncTeacher(run);
 
   // Đề mẫu chỉ tạo khi chạy thử tại máy (không có DATABASE_URL), không bao giờ tạo trên Vercel
   const seedDemo = !process.env.DATABASE_URL && (process.env.SEED_DEMO ?? "1") === "1";
   if (seedDemo) {
     const count = await run(`SELECT count(*)::int AS n FROM tests`, []);
     if (Number(count[0].n) === 0) await seedDemoTests(run);
+  }
+}
+
+/**
+ * Tài khoản giáo viên luôn khớp với biến môi trường TEACHER_EMAIL / TEACHER_PASSWORD / TEACHER_NAME:
+ * đổi biến trên Vercel rồi Redeploy là đăng nhập được bằng giá trị mới.
+ */
+async function syncTeacher(run: Runner) {
+  const email = (process.env.TEACHER_EMAIL || "giaovien@example.com").trim().toLowerCase();
+  const password = (process.env.TEACHER_PASSWORD || "doimatkhaunay").trim();
+  const name = (process.env.TEACHER_NAME || "Giáo viên").trim();
+
+  const byEmail = await run(`SELECT id, password_hash, role, full_name FROM users WHERE email = $1`, [email]);
+  let row = byEmail[0] as unknown as { id: number; password_hash: string; role: string; full_name: string } | undefined;
+  if (!row) {
+    // Chưa có tài khoản với email này: đổi email của giáo viên cũ, hoặc tạo mới
+    const old = await run(`SELECT id, password_hash, role, full_name FROM users WHERE role = 'teacher' ORDER BY id LIMIT 1`, []);
+    if (old[0]) {
+      await run(`UPDATE users SET email = $1 WHERE id = $2`, [email, old[0].id]);
+      row = old[0] as unknown as typeof row;
+    } else {
+      const hash = await bcrypt.hash(password, 10);
+      await run(`INSERT INTO users (email, full_name, password_hash, role) VALUES ($1, $2, $3, 'teacher')`, [email, name, hash]);
+      return;
+    }
+  }
+  const same = await bcrypt.compare(password, row!.password_hash);
+  if (!same || row!.role !== "teacher" || row!.full_name !== name) {
+    const hash = same ? row!.password_hash : await bcrypt.hash(password, 10);
+    await run(`UPDATE users SET password_hash = $1, role = 'teacher', full_name = $2 WHERE id = $3`, [hash, name, row!.id]);
   }
 }
 
