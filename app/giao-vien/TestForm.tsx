@@ -6,7 +6,7 @@ import type { TeacherFormState } from "./actions";
 type Props = {
   action: (prev: TeacherFormState, form: FormData) => Promise<TeacherFormState>;
   mode: "create" | "edit";
-  initial: { title: string; openAt: string; dueAt: string; sessionMode: boolean; key?: { p1: string; p2: string; p3: string } };
+  initial: { title: string; openAt: string; dueAt: string; sessionMode: boolean; reveal?: "now" | "after_due"; key?: { p1: string; p2: string; p3: string } };
 };
 
 export default function TestForm({ action, mode, initial }: Props) {
@@ -51,6 +51,13 @@ export default function TestForm({ action, mode, initial }: Props) {
         <label className="radio"><input type="radio" name="sessionMode" value="0" defaultChecked={!initial.sessionMode} /> Không session (làm tự do, không khóa phần)</label>
         <label className="radio"><input type="radio" name="sessionMode" value="1" defaultChecked={initial.sessionMode} /> Có session (khóa từng phần theo thời gian)</label>
         <div className="hint">Thời gian làm bài cố định 90 phút, mỗi học sinh làm 1 lần.</div>
+      </div>
+
+      <div className="field">
+        <label>Học sinh được xem đáp án đúng khi nào</label>
+        <label className="radio"><input type="radio" name="reveal" value="after_due" defaultChecked={initial.reveal !== "now"} /> Sau hạn nộp (khuyên dùng, tránh học sinh nộp sớm rồi chuyền đáp án)</label>
+        <label className="radio"><input type="radio" name="reveal" value="now" defaultChecked={initial.reveal === "now"} /> Ngay sau khi nộp bài</label>
+        <div className="hint">Học sinh luôn xem được từng câu mình làm đúng hay sai. Giáo viên luôn xem được đầy đủ.</div>
       </div>
 
       {mode === "create" && (

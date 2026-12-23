@@ -12,6 +12,7 @@ export type StudentTest = {
   dueAt: string;
   durationMin: number;
   sessionMode: boolean;
+  revealKey: boolean; // học sinh được xem đáp án đúng chưa
   status: TestStatus;
   inProgress: boolean; // đã bấm "Bắt đầu làm bài" nhưng chưa nộp
   score: number | null;
@@ -27,6 +28,7 @@ type Row = {
   due_at: Date | string;
   duration_min: number;
   session_mode: boolean;
+  reveal_key: string;
   score: string | number | null;
   started_at: Date | string | null;
   submitted_at: Date | string | null;
@@ -48,7 +50,7 @@ export function statusOf(
 const SELECT = `
   SELECT t.id, t.title, t.assigned_at, t.open_at,
          COALESCE(o.due_at, t.due_at) AS due_at,
-         t.duration_min, t.session_mode,
+         t.duration_min, t.session_mode, t.reveal_key,
          s.score, s.started_at, s.submitted_at
   FROM tests t
   LEFT JOIN test_overrides o ON o.test_id = t.id AND o.user_id = $1
@@ -65,6 +67,7 @@ function toStudentTest(r: Row): StudentTest {
     dueAt: toIso(r.due_at)!,
     durationMin: r.duration_min,
     sessionMode: r.session_mode,
+    revealKey: r.reveal_key === "now" || Date.now() > new Date(r.due_at).getTime(),
     status: statusOf(r),
     inProgress: !!startedAt && !submittedAt,
     score: r.score == null ? null : Number(r.score),

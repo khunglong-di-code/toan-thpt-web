@@ -15,7 +15,7 @@ import { deleteTestAction, reopenAction, updateTestAction } from "../../actions"
 
 export const dynamic = "force-dynamic";
 
-type TestRow = { id: number; title: string; open_at: string; due_at: string; session_mode: boolean; answer_key: Parameters<typeof grade>[1] };
+type TestRow = { id: number; title: string; reveal_key: string; open_at: string; due_at: string; session_mode: boolean; answer_key: Parameters<typeof grade>[1] };
 type StuRow = {
   id: number; full_name: string; email: string;
   answers: Parameters<typeof grade>[0] | null; started_at: string | null; submitted_at: string | null;
@@ -29,7 +29,7 @@ export default async function TeacherTest({ params, searchParams }: { params: Pr
   const id = Number((await params).id);
   const sp = await searchParams;
   if (!Number.isInteger(id)) notFound();
-  const tests = await query<TestRow>(`SELECT id, title, open_at, due_at, session_mode, answer_key FROM tests WHERE id = $1`, [id]);
+  const tests = await query<TestRow>(`SELECT id, title, open_at, due_at, session_mode, reveal_key, answer_key FROM tests WHERE id = $1`, [id]);
   const t = tests[0];
   if (!t) notFound();
 
@@ -64,7 +64,7 @@ export default async function TeacherTest({ params, searchParams }: { params: Pr
           <div className="table-wrap">
             <table className="data">
               <thead>
-                <tr><th>Học sinh</th><th>Trạng thái</th><th>Điểm</th><th>Phần I</th><th>Phần II</th><th>Phần III</th><th>Thời gian</th><th>Cảnh cáo</th><th>Mở lại bài</th></tr>
+                <tr><th>Học sinh</th><th>Trạng thái</th><th>Điểm</th><th>Phần I</th><th>Phần II</th><th>Phần III</th><th>Thời gian</th><th>Cảnh cáo</th><th>Mở lại bài / Xem bài làm</th></tr>
               </thead>
               <tbody>
                 {students.map((s) => {
@@ -103,7 +103,7 @@ export default async function TeacherTest({ params, searchParams }: { params: Pr
                             <input type="datetime-local" name="due" defaultValue={defaultDue(3)} required />
                             <button className="btn btn-ghost btn-sm">Mở lại</button>
                           </form>
-                        ) : status === "da-lam" ? "" : <span style={{ color: "var(--muted)", fontSize: 13 }}>Hạn {fmtDateTime(iso(s.eff_due))}</span>}
+                        ) : status === "da-lam" ? <Link href={`/giao-vien/bai/${id}/hoc-sinh/${s.id}`}>Xem bài làm</Link> : <span style={{ color: "var(--muted)", fontSize: 13 }}>Hạn {fmtDateTime(iso(s.eff_due))}</span>}
                       </td>
                     </tr>
                   );
@@ -117,7 +117,7 @@ export default async function TeacherTest({ params, searchParams }: { params: Pr
         <TestForm
           action={updateTestAction.bind(null, id)}
           mode="edit"
-          initial={{ title: t.title, openAt: isoToLocal(t.open_at), dueAt: isoToLocal(t.due_at), sessionMode: t.session_mode, key: t.answer_key?.p1 ? keyToText(t.answer_key) : undefined }}
+          initial={{ title: t.title, openAt: isoToLocal(t.open_at), dueAt: isoToLocal(t.due_at), sessionMode: t.session_mode, reveal: t.reveal_key === "now" ? "now" : "after_due", key: t.answer_key?.p1 ? keyToText(t.answer_key) : undefined }}
         />
         <p style={{ color: "var(--muted)", fontSize: 14 }}>Muốn đổi nội dung đề (chữ, ảnh) thì tạo bài mới. Đổi đáp án ở trên thì điểm các bài đã nộp được chấm lại.</p>
         <div className="danger-zone"><DeleteButton action={deleteTestAction.bind(null, id)} title={t.title} /></div>
