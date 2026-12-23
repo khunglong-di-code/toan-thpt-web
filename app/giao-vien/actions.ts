@@ -32,6 +32,7 @@ export async function createTestAction(_prev: TeacherFormState, form: FormData):
   const dueAt = localToIso(String(form.get("dueAt") ?? ""));
   const sessionMode = form.get("sessionMode") === "1";
   const format = String(form.get("format") ?? "latex");
+  const reveal = form.get("reveal") === "now" ? "now" : "after_due";
 
   if (!title) errors.push("Chưa nhập tên bài kiểm tra.");
   if (!openAt) errors.push("Ngày giờ mở bài không hợp lệ.");
@@ -110,9 +111,9 @@ export async function createTestAction(_prev: TeacherFormState, form: FormData):
   }
 
   const rows = await query<{ id: number }>(
-    `INSERT INTO tests (title, assigned_at, open_at, due_at, session_mode, content, answer_key)
-     VALUES ($1, now(), $2, $3, $4, $5, $6) RETURNING id`,
-    [title, openAt, dueAt, sessionMode, JSON.stringify(content), JSON.stringify(key.key)],
+    `INSERT INTO tests (title, assigned_at, open_at, due_at, session_mode, content, answer_key, reveal_key)
+     VALUES ($1, now(), $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [title, openAt, dueAt, sessionMode, JSON.stringify(content), JSON.stringify(key.key), reveal],
   );
   revalidatePath("/giao-vien");
   redirect(`/giao-vien/bai/${rows[0].id}?moi=1`);
@@ -124,6 +125,7 @@ export async function updateTestAction(testId: number, _prev: TeacherFormState, 
   const openAt = localToIso(String(form.get("openAt") ?? ""));
   const dueAt = localToIso(String(form.get("dueAt") ?? ""));
   const sessionMode = form.get("sessionMode") === "1";
+  const reveal = form.get("reveal") === "now" ? "now" : "after_due";
   const errors: string[] = [];
   if (!title) errors.push("Chưa nhập tên bài kiểm tra.");
   if (!openAt || !dueAt) errors.push("Ngày giờ không hợp lệ.");
@@ -132,8 +134,8 @@ export async function updateTestAction(testId: number, _prev: TeacherFormState, 
   errors.push(...key.errors);
   if (errors.length || !key.key) return { errors };
   await query(
-    `UPDATE tests SET title = $1, open_at = $2, due_at = $3, session_mode = $4, answer_key = $5 WHERE id = $6`,
-    [title, openAt, dueAt, sessionMode, JSON.stringify(key.key), testId],
+    `UPDATE tests SET title = $1, open_at = $2, due_at = $3, session_mode = $4, answer_key = $5, reveal_key = $6 WHERE id = $7`,
+    [title, openAt, dueAt, sessionMode, JSON.stringify(key.key), reveal, testId],
   );
   // Đổi đáp án thì chấm lại các bài đã nộp
   const subs = await query<{ id: number; answers: Answers | null }>(

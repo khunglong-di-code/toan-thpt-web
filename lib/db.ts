@@ -73,6 +73,8 @@ const SCHEMA = [
     submitted_at TIMESTAMPTZ,
     UNIQUE (test_id, user_id)
   )`,
+  // Khi nào học sinh được xem đáp án đúng: 'now' = ngay sau khi nộp, 'after_due' = sau hạn nộp
+  `ALTER TABLE tests ADD COLUMN IF NOT EXISTS reveal_key TEXT NOT NULL DEFAULT 'after_due'`,
   // Cảnh cáo khi học sinh rời trang làm bài: [{at, ms, kind}]
   `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS violations JSONB NOT NULL DEFAULT '[]'::jsonb`,
   `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS last_seen TIMESTAMPTZ`,
